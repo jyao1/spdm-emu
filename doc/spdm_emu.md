@@ -12,7 +12,7 @@ This document describes spdm_requester_emu and spdm_responder_emu tool. It can b
          [--port <port_number>]
          [--eid <MCTP endpoint identifier>]
          [--net <MCTP network identifier>]
-         [--ver 1.0|1.1|1.2|1.3|1.4]
+         [--ver 1.0|1.1|1.2|1.3|1.4|1.5]
          [--sec_ver 1.0|1.1|1.2]
          [--cap CACHE|CERT|CHAL|MEAS_NO_SIG|MEAS_SIG|MEAS_FRESH|ENCRYPT|MAC|MUT_AUTH|KEY_EX|PSK|PSK_WITH_CONTEXT|ENCAP|HBEAT|KEY_UPD|HANDSHAKE_IN_CLEAR|PUB_KEY_ID|CHUNK|ALIAS_CERT|SET_CERT|CSR|CERT_INSTALL_RESET|EP_INFO_NO_SIG|EP_INFO_SIG|MEL|EVENT|MULTI_KEY_ONLY|MULTI_KEY_NEG|GET_KEY_PAIR_INFO|SET_KEY_PAIR_INFO|SET_KEY_PAIR_RESET|LARGE_RESP]
          [--hash SHA_256|SHA_384|SHA_512|SHA3_256|SHA3_384|SHA3_512|SM3_256]
@@ -25,7 +25,10 @@ This document describes spdm_requester_emu and spdm_responder_emu tool. It can b
          [--aead AES_128_GCM|AES_256_GCM|CHACHA20_POLY1305|SM4_128_GCM]
          [--pqc_asym NONE|ML_DSA_44|ML_DSA_65|ML_DSA_87|SLH_DSA_SHA2_128S|SLH_DSA_SHAKE_128S|SLH_DSA_SHA2_128F|SLH_DSA_SHAKE_128F|SLH_DSA_SHA2_192S|SLH_DSA_SHAKE_192S|SLH_DSA_SHA2_192F|SLH_DSA_SHAKE_192F|SLH_DSA_SHA2_256S|SLH_DSA_SHAKE_256S|SLH_DSA_SHA2_256F|SLH_DSA_SHAKE_256F]
          [--req_pqc_asym NONE|ML_DSA_44|ML_DSA_65|ML_DSA_87|SLH_DSA_SHA2_128S|SLH_DSA_SHAKE_128S|SLH_DSA_SHA2_128F|SLH_DSA_SHAKE_128F|SLH_DSA_SHA2_192S|SLH_DSA_SHAKE_192S|SLH_DSA_SHA2_192F|SLH_DSA_SHAKE_192F|SLH_DSA_SHA2_256S|SLH_DSA_SHAKE_256S|SLH_DSA_SHA2_256F|SLH_DSA_SHAKE_256F]
+         [--hybrid_asym NONE|MLDSA87_ECDSA_P384|MLDSA87_ED448|MLDSA87_RSA3072_PSS|MLDSA87_RSA4096_PSS]
+         [--req_hybrid_asym NONE|MLDSA87_ECDSA_P384|MLDSA87_ED448|MLDSA87_RSA3072_PSS|MLDSA87_RSA4096_PSS]
          [--kem NONE|ML_KEM_512|ML_KEM_768|ML_KEM_1024]
+         [--hybrid_kem NONE|MLKEM1024_ECDH_P384|MLKEM1024_ECDH_P521]
          [--key_schedule HMAC_HASH]
          [--other_param OPAQUE_FMT_1|MULTI_KEY_CONN]
          [--pqc_first FALSE|TRUE]
@@ -97,7 +100,10 @@ This document describes spdm_requester_emu and spdm_responder_emu tool. It can b
          [--aead] is AEAD algorithm. By default, AES_256_GCM,CHACHA20_POLY1305 is used.
          [--pqc_asym] is PQC asym algorithm. By default, ML_DSA_44,ML_DSA_65,ML_DSA_87 is used.
          [--req_pqc_asym] is requester PQC asym algorithm. By default, ML_DSA_44,ML_DSA_65,ML_DSA_87 is used.
+         [--hybrid_asym] is hybrid asym algorithm of SPDM 1.5. By default, it is not used.
+         [--req_hybrid_asym] is requester hybrid asym algorithm of SPDM 1.5. By default, it is not used.
          [--kem] is KEM algorithm. By default, ML_KEM_512,ML_KEM_768,ML_KEM_1024 is used.
+         [--hybrid_kem] is hybrid KEM algorithm of SPDM 1.5. By default, it is not used.
          [--key_schedule] is key schedule algorithm. By default, HMAC_HASH is used.
          [--other_param] is other parameter support. By default, OPAQUE_FMT_1,MULTI_KEY_CONN is used.
                  Above algorithms also support multiple flags. Please use ',' for them.
@@ -216,5 +222,12 @@ This document describes spdm_requester_emu and spdm_responder_emu tool. It can b
    To keep the Responder available across Requester restarts, a user may use `spdm_responder_emu --trans TCP --port 4194 --serve_mode PERSIST`. Without it the Responder exits as soon as the Requester disconnects, which is the historical behaviour.
 
    [spdm_dump](https://github.com/DMTF/spdm-dump/blob/main/doc/spdm_dump.md) tool can be used to parse the pcap file for offline analysis.
+
+   To test a hybrid algorithm, which needs SPDM 1.5 and the OpenSSL crypto, a user may use the same options for the Responder and the Requester, and choose no other algorithm of the same purpose, such as
+   `--ver 1.5 --asym NONE --pqc_asym NONE --dhe NONE --kem NONE --hash SHA_384 --hybrid_asym MLDSA87_ECDSA_P384 --hybrid_kem MLKEM1024_ECDH_P384`.
+   - To also use a hybrid algorithm for mutual authentication, add `--req_asym NONE --req_pqc_asym NONE --req_hybrid_asym MLDSA87_ECDSA_P384`.
+   - To test the multiple keys of a hybrid algorithm, add `--slot_id 4`, and `--req_slot_id 4` for mutual authentication.
+   - To test the raw public key of a hybrid algorithm, which is the two public keys, set PUB_KEY_ID in `--cap` for both. `--cap` replaces the default, so also set the other capabilities that are needed, such as CHAL,KEY_EX,ENCRYPT,MAC,CHUNK.
+   A hybrid signature is larger than 4 KB, so CHUNK shall be set in `--cap` of both, which is the default.
 
    NOTE: Not all combination is supported. Please file issue or submit patch for them if you find something is not expected.

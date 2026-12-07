@@ -96,6 +96,9 @@ extern uint32_t m_use_asym_algo;
 extern uint16_t m_use_req_asym_algo;
 extern uint32_t m_use_pqc_asym_algo;
 extern uint32_t m_use_req_pqc_asym_algo;
+extern uint32_t m_use_hybrid_asym_algo;
+extern uint32_t m_use_req_hybrid_asym_alg;
+extern uint32_t m_use_hybrid_kem_alg;
 
 extern uint8_t m_support_measurement_spec;
 extern uint8_t m_support_mel_spec;
@@ -109,6 +112,9 @@ extern uint16_t m_support_key_schedule_algo;
 extern uint8_t m_support_other_params_support;
 extern uint32_t m_support_pqc_asym_algo;
 extern uint32_t m_support_req_pqc_asym_algo;
+extern uint32_t m_support_hybrid_asym_algo;
+extern uint32_t m_support_req_hybrid_asym_alg;
+extern uint32_t m_support_hybrid_kem_alg;
 extern uint32_t m_support_kem_algo;
 extern bool m_support_pqc_first;
 

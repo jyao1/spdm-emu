@@ -88,7 +88,7 @@ void print_usage(const char *name)
     printf("   [--port <port_number>]\n");
     printf("   [--eid <endpoint_id>]  (MCTP_KERNEL: destination EID, 1~254)\n");
     printf("   [--net <network_id>]   (MCTP_KERNEL: MCTP network, default any)\n");
-    printf("   [--ver 1.0|1.1|1.2|1.3|1.4]\n");
+    printf("   [--ver 1.0|1.1|1.2|1.3|1.4|1.5]\n");
     printf("   [--sec_ver 1.0|1.1|1.2]\n");
     printf("   [--decap_tdisp\n");
     printf(
@@ -105,8 +105,11 @@ void print_usage(const char *name)
         "   [--dhe NONE|FFDHE_2048|FFDHE_3072|FFDHE_4096|SECP_256_R1|SECP_384_R1|SECP_521_R1|SM2_P256]\n");
     printf("   [--aead AES_128_GCM|AES_256_GCM|CHACHA20_POLY1305|SM4_128_GCM]\n");
     printf("   [--pqc_asym NONE|ML_DSA_44|ML_DSA_65|ML_DSA_87|SLH_DSA_SHA2_128S|SLH_DSA_SHAKE_128S|SLH_DSA_SHA2_128F|SLH_DSA_SHAKE_128F|SLH_DSA_SHA2_192S|SLH_DSA_SHAKE_192S|SLH_DSA_SHA2_192F|SLH_DSA_SHAKE_192F|SLH_DSA_SHA2_256S|SLH_DSA_SHAKE_256S|SLH_DSA_SHA2_256F|SLH_DSA_SHAKE_256F]\n");
+    printf("   [--hybrid_asym NONE|MLDSA87_ECDSA_P384|MLDSA87_ED448|MLDSA87_RSA3072_PSS|MLDSA87_RSA4096_PSS]\n");
+    printf("   [--req_hybrid_asym NONE|MLDSA87_ECDSA_P384|MLDSA87_ED448|MLDSA87_RSA3072_PSS|MLDSA87_RSA4096_PSS]\n");
     printf("   [--req_pqc_asym NONE|ML_DSA_44|ML_DSA_65|ML_DSA_87|SLH_DSA_SHA2_128S|SLH_DSA_SHAKE_128S|SLH_DSA_SHA2_128F|SLH_DSA_SHAKE_128F|SLH_DSA_SHA2_192S|SLH_DSA_SHAKE_192S|SLH_DSA_SHA2_192F|SLH_DSA_SHAKE_192F|SLH_DSA_SHA2_256S|SLH_DSA_SHAKE_256S|SLH_DSA_SHA2_256F|SLH_DSA_SHAKE_256F]\n");
     printf("   [--kem NONE|ML_KEM_512|ML_KEM_768|ML_KEM_1024]\n");
+    printf("   [--hybrid_kem NONE|MLKEM1024_ECDH_P384|MLKEM1024_ECDH_P521]\n");
     printf("   [--key_schedule HMAC_HASH]\n");
     printf("   [--other_param OPAQUE_FMT_1|MULTI_KEY_CONN]\n");
     printf("   [--pqc_first FALSE|TRUE]\n");
@@ -171,8 +174,11 @@ void print_usage(const char *name)
         "   [--dhe] is DHE algorithm. By default, SECP_384_R1,SECP_256_R1,FFDHE_3072,FFDHE_2048 is used.\n");
     printf("   [--aead] is AEAD algorithm. By default, AES_256_GCM,CHACHA20_POLY1305 is used.\n");
     printf("   [--pqc_asym] is PQC asym algorithm. By default, ML_DSA_44,ML_DSA_65,ML_DSA_87 is used.\n");
+    printf("   [--hybrid_asym] is hybrid asym algorithm of the SPDM 1.5. By default, it is not used.\n");
+    printf("   [--req_hybrid_asym] is requester hybrid asym algorithm of the SPDM 1.5. By default, it is not used.\n");
     printf("   [--req_pqc_asym] is requester PQC asym algorithm. By default, ML_DSA_44,ML_DSA_65,ML_DSA_87 is used.\n");
     printf("   [--kem] is KEM algorithm. By default, ML_KEM_512,ML_KEM_768,ML_KEM_1024 is used.\n");
+    printf("   [--hybrid_kem] is hybrid KEM algorithm of the SPDM 1.5. By default, it is not used.\n");
     printf("   [--key_schedule] is key schedule algorithm. By default, HMAC_HASH is used.\n");
     printf("   [--other_param] is other parameter support. By default, OPAQUE_FMT_1,MULTI_KEY_CONN is used.\n");
     printf("           Above algorithms also support multiple flags. Please use ',' for them.\n");
@@ -359,6 +365,7 @@ value_string_entry_t m_version_value_string_table[] = {
     { SPDM_MESSAGE_VERSION_12, "1.2" },
     { SPDM_MESSAGE_VERSION_13, "1.3" },
     { SPDM_MESSAGE_VERSION_14, "1.4" },
+    { SPDM_MESSAGE_VERSION_15, "1.5" },
 };
 
 value_string_entry_t m_secured_message_version_value_string_table[] = {
@@ -495,6 +502,14 @@ value_string_entry_t m_aead_value_string_table[] = {
     { SPDM_ALGORITHMS_AEAD_CIPHER_SUITE_AEAD_SM4_GCM, "SM4_128_GCM" },
 };
 
+value_string_entry_t m_hybrid_asym_value_string_table[] = {
+    { 0, "NONE" },
+    { SPDM_ALGORITHMS_HYBRID_ASYM_ALGO_MLDSA87_ECDSA_P384, "MLDSA87_ECDSA_P384" },
+    { SPDM_ALGORITHMS_HYBRID_ASYM_ALGO_MLDSA87_ED448, "MLDSA87_ED448" },
+    { SPDM_ALGORITHMS_HYBRID_ASYM_ALGO_MLDSA87_RSA3072_PSS, "MLDSA87_RSA3072_PSS" },
+    { SPDM_ALGORITHMS_HYBRID_ASYM_ALGO_MLDSA87_RSA4096_PSS, "MLDSA87_RSA4096_PSS" },
+};
+
 value_string_entry_t m_pqc_asym_value_string_table[] = {
     { 0, "NONE" },
     { SPDM_ALGORITHMS_PQC_ASYM_ALGO_ML_DSA_44, "ML_DSA_44" },
@@ -519,6 +534,12 @@ value_string_entry_t m_kem_value_string_table[] = {
     { SPDM_ALGORITHMS_KEM_ALG_ML_KEM_512, "ML_KEM_512" },
     { SPDM_ALGORITHMS_KEM_ALG_ML_KEM_768, "ML_KEM_768" },
     { SPDM_ALGORITHMS_KEM_ALG_ML_KEM_1024, "ML_KEM_1024" },
+};
+
+value_string_entry_t m_hybrid_kem_value_string_table[] = {
+    { 0, "NONE" },
+    { SPDM_ALGORITHMS_HYBRID_KEM_ALG_MLKEM1024_ECDH_P384, "MLKEM1024_ECDH_P384" },
+    { SPDM_ALGORITHMS_HYBRID_KEM_ALG_MLKEM1024_ECDH_P521, "MLKEM1024_ECDH_P521" },
 };
 
 value_string_entry_t m_key_schedule_value_string_table[] = {
@@ -1365,6 +1386,48 @@ void process_args(char *program_name, int argc, char *argv[])
             }
         }
 
+        if (strcmp(argv[0], "--hybrid_asym") == 0) {
+            if (argc >= 2) {
+                if (!get_flags_from_name(
+                        m_hybrid_asym_value_string_table,
+                        LIBSPDM_ARRAY_SIZE(m_hybrid_asym_value_string_table),
+                        argv[1], &m_support_hybrid_asym_algo)) {
+                    printf("invalid --hybrid_asym %s\n", argv[1]);
+                    print_usage(program_name);
+                    exit(1);
+                }
+                printf("hybrid_asym - 0x%08x\n", m_support_hybrid_asym_algo);
+                argc -= 2;
+                argv += 2;
+                continue;
+            } else {
+                printf("invalid --hybrid_asym\n");
+                print_usage(program_name);
+                exit(1);
+            }
+        }
+
+        if (strcmp(argv[0], "--req_hybrid_asym") == 0) {
+            if (argc >= 2) {
+                if (!get_flags_from_name(
+                        m_hybrid_asym_value_string_table,
+                        LIBSPDM_ARRAY_SIZE(m_hybrid_asym_value_string_table),
+                        argv[1], &m_support_req_hybrid_asym_alg)) {
+                    printf("invalid --req_hybrid_asym %s\n", argv[1]);
+                    print_usage(program_name);
+                    exit(1);
+                }
+                printf("req_hybrid_asym - 0x%08x\n", m_support_req_hybrid_asym_alg);
+                argc -= 2;
+                argv += 2;
+                continue;
+            } else {
+                printf("invalid --req_hybrid_asym\n");
+                print_usage(program_name);
+                exit(1);
+            }
+        }
+
         if (strcmp(argv[0], "--req_pqc_asym") == 0) {
             if (argc >= 2) {
                 if (!get_flags_from_name(
@@ -1407,6 +1470,27 @@ void process_args(char *program_name, int argc, char *argv[])
                 continue;
             } else {
                 printf("invalid --kem\n");
+                print_usage(program_name);
+                exit(1);
+            }
+        }
+
+        if (strcmp(argv[0], "--hybrid_kem") == 0) {
+            if (argc >= 2) {
+                if (!get_flags_from_name(
+                        m_hybrid_kem_value_string_table,
+                        LIBSPDM_ARRAY_SIZE(m_hybrid_kem_value_string_table),
+                        argv[1], &m_support_hybrid_kem_alg)) {
+                    printf("invalid --hybrid_kem %s\n", argv[1]);
+                    print_usage(program_name);
+                    exit(1);
+                }
+                printf("hybrid_kem - 0x%08x\n", m_support_hybrid_kem_alg);
+                argc -= 2;
+                argv += 2;
+                continue;
+            } else {
+                printf("invalid --hybrid_kem\n");
                 print_usage(program_name);
                 exit(1);
             }

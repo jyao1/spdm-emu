@@ -389,8 +389,17 @@ void *spdm_client_init(void)
     data32 = m_support_req_pqc_asym_algo;
     libspdm_set_data(spdm_context, LIBSPDM_DATA_REQ_PQC_ASYM_ALG, &parameter,
                      &data32, sizeof(data32));
+    data32 = m_support_hybrid_asym_algo;
+    libspdm_set_data(spdm_context, LIBSPDM_DATA_HYBRID_ASYM_ALGO, &parameter,
+                     &data32, sizeof(data32));
+    data32 = m_support_req_hybrid_asym_alg;
+    libspdm_set_data(spdm_context, LIBSPDM_DATA_REQ_HYBRID_ASYM_ALG, &parameter,
+                     &data32, sizeof(data32));
     data32 = m_support_kem_algo;
     libspdm_set_data(spdm_context, LIBSPDM_DATA_KEM_ALG, &parameter,
+                     &data32, sizeof(data32));
+    data32 = m_support_hybrid_kem_alg;
+    libspdm_set_data(spdm_context, LIBSPDM_DATA_HYBRID_KEM_ALG, &parameter,
                      &data32, sizeof(data32));
 
     if ((m_exe_connection & EXE_CONNECTION_SUPPORTED_ALGO) != 0) {
@@ -555,6 +564,14 @@ void *spdm_client_init(void)
     libspdm_get_data(spdm_context, LIBSPDM_DATA_REQ_PQC_ASYM_ALG, &parameter,
                      &data32, &data_size);
     m_use_req_pqc_asym_algo = data32;
+    data_size = sizeof(data32);
+    libspdm_get_data(spdm_context, LIBSPDM_DATA_HYBRID_ASYM_ALGO, &parameter,
+                     &data32, &data_size);
+    m_use_hybrid_asym_algo = data32;
+    data_size = sizeof(data32);
+    libspdm_get_data(spdm_context, LIBSPDM_DATA_REQ_HYBRID_ASYM_ALG, &parameter,
+                     &data32, &data_size);
+    m_use_req_hybrid_asym_alg = data32;
 
     if ((responder_capabilities_flag &
          SPDM_GET_CAPABILITIES_RESPONSE_FLAGS_PUB_KEY_ID_CAP) != 0) {
@@ -583,7 +600,13 @@ void *spdm_client_init(void)
         if (m_use_pqc_asym_algo != 0) {
             res = libspdm_read_responder_pqc_public_key(m_use_pqc_asym_algo, &data, &data_size);
         }
-        if ((m_use_asym_algo != 0) || (m_use_pqc_asym_algo != 0)) {
+        if (m_use_hybrid_asym_algo != 0) {
+            /* The raw public key of a hybrid algorithm is the two public keys. */
+            res = libspdm_read_hybrid_responder_public_key(m_use_hybrid_asym_algo,
+                                                           &data, &data_size);
+        }
+        if ((m_use_asym_algo != 0) || (m_use_pqc_asym_algo != 0) ||
+            (m_use_hybrid_asym_algo != 0)) {
             if (res) {
                 libspdm_zero_mem(&parameter, sizeof(parameter));
                 parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
@@ -593,6 +616,51 @@ void *spdm_client_init(void)
                 /* Do not free it.*/
             } else {
                 EMU_ERR("read_responder_public_key fail!\n");
+                free(m_spdm_context);
+                m_spdm_context = NULL;
+                return NULL;
+            }
+        }
+    } else if (m_use_hybrid_asym_algo != 0) {
+        uint32_t hybrid_pqc_asym_algo;
+        uint32_t hybrid_base_asym_algo;
+        uint8_t hybrid_slot_id;
+
+        /* A slot of a hybrid algorithm has two certificate chains, so the roots of both of them,
+         * the PQC one and the traditional one, are provisioned, for slot 0 and slot 1. */
+        libspdm_get_hybrid_asym_component_algo(m_use_hybrid_asym_algo,
+                                               &hybrid_pqc_asym_algo, &hybrid_base_asym_algo);
+        for (hybrid_slot_id = 0; hybrid_slot_id < 2; hybrid_slot_id++) {
+            res = libspdm_read_pqc_responder_root_public_certificate_slot(
+                hybrid_slot_id, m_use_hash_algo, hybrid_pqc_asym_algo,
+                &data, &data_size, &hash, &hash_size);
+            if (res) {
+                libspdm_x509_get_cert_from_cert_chain(
+                    (uint8_t *)data + sizeof(spdm_cert_chain_t) + hash_size,
+                    data_size - sizeof(spdm_cert_chain_t) - hash_size, 0,
+                    &root_cert, &root_cert_size);
+                libspdm_zero_mem(&parameter, sizeof(parameter));
+                parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
+                libspdm_set_data(spdm_context, LIBSPDM_DATA_PEER_PUBLIC_ROOT_CERT,
+                                 &parameter, (void *)root_cert, root_cert_size);
+                /* Do not free it.*/
+            }
+            res1 = libspdm_read_responder_root_public_certificate_slot(
+                hybrid_slot_id, m_use_hash_algo, hybrid_base_asym_algo,
+                &data1, &data1_size, &hash1, &hash1_size);
+            if (res1) {
+                libspdm_x509_get_cert_from_cert_chain(
+                    (uint8_t *)data1 + sizeof(spdm_cert_chain_t) + hash1_size,
+                    data1_size - sizeof(spdm_cert_chain_t) - hash1_size, 0,
+                    &root_cert1, &root_cert1_size);
+                libspdm_zero_mem(&parameter, sizeof(parameter));
+                parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
+                libspdm_set_data(spdm_context, LIBSPDM_DATA_PEER_PUBLIC_ROOT_CERT,
+                                 &parameter, (void *)root_cert1, root_cert1_size);
+                /* Do not free it.*/
+            }
+            if ((hybrid_slot_id == 0) && (!res || !res1)) {
+                EMU_ERR("read_responder_root_public_certificate fail!\n");
                 free(m_spdm_context);
                 m_spdm_context = NULL;
                 return NULL;
@@ -677,7 +745,13 @@ void *spdm_client_init(void)
         if (m_use_req_pqc_asym_algo != 0) {
             res = libspdm_read_requester_pqc_public_key(m_use_req_pqc_asym_algo, &data, &data_size);
         }
-        if ((m_use_req_asym_algo != 0) || (m_use_req_pqc_asym_algo != 0)) {
+        if (m_use_req_hybrid_asym_alg != 0) {
+            /* The raw public key of a hybrid algorithm is the two public keys. */
+            res = libspdm_read_hybrid_requester_public_key(m_use_req_hybrid_asym_alg,
+                                                           &data, &data_size);
+        }
+        if ((m_use_req_asym_algo != 0) || (m_use_req_pqc_asym_algo != 0) ||
+            (m_use_req_hybrid_asym_alg != 0)) {
             if (res) {
                 libspdm_zero_mem(&parameter, sizeof(parameter));
                 parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
@@ -693,7 +767,8 @@ void *spdm_client_init(void)
             }
         }
     } else {
-        if ((m_use_req_asym_algo != 0) || (m_use_req_pqc_asym_algo != 0)) {
+        if ((m_use_req_asym_algo != 0) || (m_use_req_pqc_asym_algo != 0) ||
+            (m_use_req_hybrid_asym_alg != 0)) {
             void *slot_data[3];
             size_t slot_data_size[3];
 
@@ -728,6 +803,16 @@ void *spdm_client_init(void)
                     res4 = libspdm_read_pqc_requester_public_certificate_chain_per_slot(
                         4, m_use_hash_algo, m_use_req_pqc_asym_algo,
                         &data4, &data4_size, NULL, NULL);
+                }
+            }
+            if (m_use_req_hybrid_asym_alg != 0) {
+                res = libspdm_read_hybrid_requester_public_certificate_chain_per_slot(
+                    0, m_use_hash_algo, m_use_req_hybrid_asym_alg, &data0, &data0_size);
+                res1 = libspdm_read_hybrid_requester_public_certificate_chain_per_slot(
+                    1, m_use_hash_algo, m_use_req_hybrid_asym_alg, &data1, &data1_size);
+                if (multi_key_conn_req) {
+                    res4 = libspdm_read_hybrid_requester_public_certificate_chain_per_slot(
+                        4, m_use_hash_algo, m_use_req_hybrid_asym_alg, &data4, &data4_size);
                 }
             }
             if (!res) {
@@ -765,8 +850,8 @@ void *spdm_client_init(void)
                                  slot_data_size[slot_index]);
                 /* real, algorithm-matched, contiguous KeyPairID for this slot. */
 #if LIBSPDM_ENABLE_CAPABILITY_GET_KEY_PAIR_INFO_CAP
-                data8 = libspdm_get_key_pair_id_by_slot(
-                    m_use_req_asym_algo, m_use_req_pqc_asym_algo,
+                data8 = libspdm_get_key_pair_id_by_slot_hybrid(
+                    m_use_req_asym_algo, m_use_req_pqc_asym_algo, m_use_req_hybrid_asym_alg,
                     populated_slot_id[slot_index]);
 #else
                 data8 = (uint8_t)(slot_index + 1);

@@ -124,6 +124,9 @@ uint16_t m_use_req_asym_algo;
 
 uint32_t m_use_pqc_asym_algo;
 uint32_t m_use_req_pqc_asym_algo;
+uint32_t m_use_hybrid_asym_algo;
+uint32_t m_use_req_hybrid_asym_alg;
+uint32_t m_use_hybrid_kem_alg;
 
 /*
  * SPDM_MEASUREMENT_SPECIFICATION_DMTF,
@@ -255,6 +258,20 @@ uint32_t m_support_pqc_asym_algo =
  * SPDM_ALGORITHMS_PQC_ASYM_ALGO_SLH_DSA_SHA2_256F,
  * SPDM_ALGORITHMS_PQC_ASYM_ALGO_SLH_DSA_SHAKE_256F,
  */
+/* The hybrid asymmetric algorithms are not used by default, and they need SPDM 1.5.
+ * SPDM_ALGORITHMS_HYBRID_ASYM_ALGO_MLDSA87_ECDSA_P384,
+ * SPDM_ALGORITHMS_HYBRID_ASYM_ALGO_MLDSA87_ED448,
+ * SPDM_ALGORITHMS_HYBRID_ASYM_ALGO_MLDSA87_RSA3072_PSS,
+ * SPDM_ALGORITHMS_HYBRID_ASYM_ALGO_MLDSA87_RSA4096_PSS,
+ */
+uint32_t m_support_hybrid_asym_algo = 0;
+uint32_t m_support_req_hybrid_asym_alg = 0;
+/* The hybrid KEM algorithms are not used by default, and they need SPDM 1.5.
+ * SPDM_ALGORITHMS_HYBRID_KEM_ALG_MLKEM1024_ECDH_P384,
+ * SPDM_ALGORITHMS_HYBRID_KEM_ALG_MLKEM1024_ECDH_P521,
+ */
+uint32_t m_support_hybrid_kem_alg = 0;
+
 uint32_t m_support_req_pqc_asym_algo =
     SPDM_ALGORITHMS_PQC_ASYM_ALGO_ML_DSA_44 |
     SPDM_ALGORITHMS_PQC_ASYM_ALGO_ML_DSA_65 |
