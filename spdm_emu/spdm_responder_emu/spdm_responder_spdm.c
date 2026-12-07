@@ -329,12 +329,26 @@ void *spdm_server_init(void)
     data32 = m_support_req_pqc_asym_algo;
     libspdm_set_data(spdm_context, LIBSPDM_DATA_REQ_PQC_ASYM_ALG, &parameter,
                      &data32, sizeof(data32));
+    data32 = m_support_hybrid_asym_algo;
+    libspdm_set_data(spdm_context, LIBSPDM_DATA_HYBRID_ASYM_ALGO, &parameter,
+                     &data32, sizeof(data32));
+    data32 = m_support_req_hybrid_asym_alg;
+    libspdm_set_data(spdm_context, LIBSPDM_DATA_REQ_HYBRID_ASYM_ALG, &parameter,
+                     &data32, sizeof(data32));
     data32 = m_support_kem_algo;
     libspdm_set_data(spdm_context, LIBSPDM_DATA_KEM_ALG, &parameter,
+                     &data32, sizeof(data32));
+    data32 = m_support_hybrid_kem_alg;
+    libspdm_set_data(spdm_context, LIBSPDM_DATA_HYBRID_KEM_ALG, &parameter,
                      &data32, sizeof(data32));
 
     data8 = m_support_pqc_first;
     libspdm_set_data(spdm_context, LIBSPDM_DATA_ALGO_PRIORITY_PQC_FIRST, &parameter,
+                     &data8, sizeof(data8));
+
+    /* The Responder selects a hybrid algorithm only if the priority is not 0. */
+    data8 = m_support_algo_priority;
+    libspdm_set_data(spdm_context, LIBSPDM_DATA_ALGO_PRIORITY_ALL, &parameter,
                      &data8, sizeof(data8));
 
     data8 = 0xF0;
@@ -524,6 +538,14 @@ void spdm_server_connection_state_callback(
         libspdm_get_data(spdm_context, LIBSPDM_DATA_REQ_PQC_ASYM_ALG,
                          &parameter, &data32, &data_size);
         m_use_req_pqc_asym_algo = data32;
+        data_size = sizeof(data32);
+        libspdm_get_data(spdm_context, LIBSPDM_DATA_HYBRID_ASYM_ALGO,
+                         &parameter, &data32, &data_size);
+        m_use_hybrid_asym_algo = data32;
+        data_size = sizeof(data32);
+        libspdm_get_data(spdm_context, LIBSPDM_DATA_REQ_HYBRID_ASYM_ALG,
+                         &parameter, &data32, &data_size);
+        m_use_req_hybrid_asym_alg = data32;
         data_size = sizeof(requester_capabilities_flag);
         libspdm_get_data(spdm_context, LIBSPDM_DATA_CAPABILITY_FLAGS,
                          &parameter, &requester_capabilities_flag, &data_size);
@@ -561,7 +583,13 @@ void spdm_server_connection_state_callback(
             if (m_use_pqc_asym_algo != 0) {
                 res = libspdm_read_responder_pqc_public_key(m_use_pqc_asym_algo, &data, &data_size);
             }
-            if ((m_use_asym_algo != 0) || (m_use_pqc_asym_algo != 0)) {
+            if (m_use_hybrid_asym_algo != 0) {
+                /* The raw public key of a hybrid algorithm is the two public keys. */
+                res = libspdm_read_hybrid_responder_public_key(m_use_hybrid_asym_algo,
+                                                               &data, &data_size);
+            }
+            if ((m_use_asym_algo != 0) || (m_use_pqc_asym_algo != 0) ||
+                (m_use_hybrid_asym_algo != 0)) {
                 if (res) {
                     libspdm_zero_mem(&parameter, sizeof(parameter));
                     parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
@@ -648,7 +676,26 @@ void spdm_server_connection_state_callback(
                         NULL, NULL);
                 }
             }
-            if ((m_use_asym_algo != 0) || (m_use_pqc_asym_algo != 0)) {
+            if (m_use_hybrid_asym_algo != 0) {
+                /* A slot of a hybrid algorithm has two certificate chains, or one composite
+                 * certificate chain. */
+                if ((data32 & SPDM_GET_CAPABILITIES_RESPONSE_FLAGS_ALIAS_CERT_CAP) == 0) {
+                    res = libspdm_read_hybrid_responder_public_certificate_chain_per_slot(
+                        0, m_use_hash_algo, m_use_hybrid_asym_algo, &data, &data_size);
+                } else {
+                    res = libspdm_read_hybrid_responder_public_certificate_chain_alias_cert(
+                        m_use_hash_algo, m_use_hybrid_asym_algo, &data, &data_size);
+                }
+                res1 = libspdm_read_hybrid_responder_public_certificate_chain_per_slot(
+                    1, m_use_hash_algo, m_use_hybrid_asym_algo, &data1, &data1_size);
+                /* Slot 4 uses a different leaf key of each of the two chains. */
+                if (multi_key_conn_rsp) {
+                    res4 = libspdm_read_hybrid_responder_public_certificate_chain_per_slot(
+                        4, m_use_hash_algo, m_use_hybrid_asym_algo, &data4, &data4_size);
+                }
+            }
+            if ((m_use_asym_algo != 0) || (m_use_pqc_asym_algo != 0) ||
+                (m_use_hybrid_asym_algo != 0)) {
                 /* Slot 0 is the default slot and must hold a chain whenever CERT_CAP is
                  * set (DSP0274), so without one the responder stops. The other slots are
                  * optional: each is provisioned from its own chain, so a chain that does
@@ -708,7 +755,8 @@ void spdm_server_connection_state_callback(
                             continue;
                         }
                         data8 = libspdm_get_key_pair_id_by_slot(
-                            m_use_asym_algo, m_use_pqc_asym_algo, populated_slot_id[slot_index]);
+                            m_use_asym_algo, m_use_pqc_asym_algo, m_use_hybrid_asym_algo,
+                            populated_slot_id[slot_index]);
                         if ((data8 == 0) ||
                             !spdm_server_read_assoc_cert_slot_mask(spdm_context, data8,
                                                                    &assoc_cert_slot_mask)) {
@@ -737,7 +785,8 @@ void spdm_server_connection_state_callback(
                         /* real, algorithm-matched, contiguous KeyPairID for this slot. */
 #if LIBSPDM_ENABLE_CAPABILITY_GET_KEY_PAIR_INFO_CAP
                         data8 = libspdm_get_key_pair_id_by_slot(
-                            m_use_asym_algo, m_use_pqc_asym_algo, populated_slot_id[slot_index]);
+                            m_use_asym_algo, m_use_pqc_asym_algo, m_use_hybrid_asym_algo,
+                            populated_slot_id[slot_index]);
 #else
                         data8 = (uint8_t)(slot_index + 1);
 #endif
@@ -775,7 +824,13 @@ void spdm_server_connection_state_callback(
             if (m_use_req_pqc_asym_algo != 0) {
                 res = libspdm_read_requester_pqc_public_key(m_use_req_pqc_asym_algo, &data, &data_size);
             }
-            if ((m_use_req_asym_algo != 0) || (m_use_req_pqc_asym_algo != 0)) {
+            if (m_use_req_hybrid_asym_alg != 0) {
+                /* The raw public key of a hybrid algorithm is the two public keys. */
+                res = libspdm_read_hybrid_requester_public_key(m_use_req_hybrid_asym_alg,
+                                                               &data, &data_size);
+            }
+            if ((m_use_req_asym_algo != 0) || (m_use_req_pqc_asym_algo != 0) ||
+                (m_use_req_hybrid_asym_alg != 0)) {
                 if (res) {
                     libspdm_zero_mem(&parameter, sizeof(parameter));
                     parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
@@ -796,18 +851,31 @@ void spdm_server_connection_state_callback(
                     m_use_hash_algo, m_use_req_pqc_asym_algo, &data,
                     &data_size, &hash, &hash_size);
             }
-            if ((m_use_req_asym_algo != 0) || (m_use_req_pqc_asym_algo != 0)) {
+            if (m_use_req_hybrid_asym_alg != 0) {
+                res = libspdm_read_hybrid_requester_public_certificate_chain_per_slot(
+                    0, m_use_hash_algo, m_use_req_hybrid_asym_alg, &data, &data_size);
+                hash_size = libspdm_get_hash_size(m_use_hash_algo);
+            }
+            if ((m_use_req_asym_algo != 0) || (m_use_req_pqc_asym_algo != 0) ||
+                (m_use_req_hybrid_asym_alg != 0)) {
                 if (res) {
-                    libspdm_x509_get_cert_from_cert_chain(
-                        (uint8_t *)data + sizeof(spdm_cert_chain_t) + hash_size,
-                        data_size - sizeof(spdm_cert_chain_t) - hash_size, 0,
-                        &root_cert, &root_cert_size);
-                    libspdm_zero_mem(&parameter, sizeof(parameter));
-                    parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
-                    libspdm_set_data(
-                        spdm_context,
-                        LIBSPDM_DATA_PEER_PUBLIC_ROOT_CERT,
-                        &parameter, (void *)root_cert, root_cert_size);
+                    if (m_use_req_hybrid_asym_alg != 0) {
+                        /* The roots of all the certificate chains of the slot. */
+                        spdm_emu_set_peer_root_certs_of_slot(
+                            spdm_context, m_use_hash_algo, m_use_req_hybrid_asym_alg,
+                            data, data_size);
+                    } else {
+                        libspdm_x509_get_cert_from_cert_chain(
+                            (uint8_t *)data + sizeof(spdm_cert_chain_t) + hash_size,
+                            data_size - sizeof(spdm_cert_chain_t) - hash_size, 0,
+                            &root_cert, &root_cert_size);
+                        libspdm_zero_mem(&parameter, sizeof(parameter));
+                        parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
+                        libspdm_set_data(
+                            spdm_context,
+                            LIBSPDM_DATA_PEER_PUBLIC_ROOT_CERT,
+                            &parameter, (void *)root_cert, root_cert_size);
+                    }
                     /* Do not free it.*/
                     if (requester_pub_key_needed) {
                         void *slot_data[3];
@@ -857,6 +925,20 @@ void spdm_server_connection_state_callback(
                                         &data4, &data4_size, NULL, NULL);
                             }
                         }
+                        if (m_use_req_hybrid_asym_alg != 0) {
+                            res = libspdm_read_hybrid_requester_public_certificate_chain_per_slot(
+                                0, m_use_hash_algo, m_use_req_hybrid_asym_alg,
+                                &data0, &data0_size);
+                            res1 = libspdm_read_hybrid_requester_public_certificate_chain_per_slot(
+                                1, m_use_hash_algo, m_use_req_hybrid_asym_alg,
+                                &data1, &data1_size);
+                            if (multi_key_conn_req) {
+                                res4 =
+                                    libspdm_read_hybrid_requester_public_certificate_chain_per_slot(
+                                        4, m_use_hash_algo, m_use_req_hybrid_asym_alg,
+                                        &data4, &data4_size);
+                            }
+                        }
                         /* Mutual authentication is requested only if the chain of the
                          * Requester's slot 0 loaded. Slots 1 and 4 are optional: each is
                          * provisioned from its own chain. */
@@ -893,7 +975,7 @@ void spdm_server_connection_state_callback(
 #if LIBSPDM_ENABLE_CAPABILITY_GET_KEY_PAIR_INFO_CAP
                             data8 = libspdm_get_key_pair_id_by_slot(
                                 m_use_req_asym_algo, m_use_req_pqc_asym_algo,
-                                populated_slot_id[slot_index]);
+                                m_use_req_hybrid_asym_alg, populated_slot_id[slot_index]);
 #else
                             data8 = (uint8_t)(slot_index + 1);
 #endif
@@ -923,7 +1005,8 @@ void spdm_server_connection_state_callback(
         libspdm_get_data(spdm_context, LIBSPDM_DATA_CAPABILITY_FLAGS, &parameter,
                          &data32, &data_size);
 
-        if (((m_use_req_asym_algo != 0) || (m_use_req_pqc_asym_algo != 0)) &&
+        if (((m_use_req_asym_algo != 0) || (m_use_req_pqc_asym_algo != 0) ||
+             (m_use_req_hybrid_asym_alg != 0)) &&
             ((data32 & SPDM_GET_CAPABILITIES_REQUEST_FLAGS_MUT_AUTH_CAP) != 0)) {
             if (res) {
                 if (m_use_req_slot_id == 0xFF) {

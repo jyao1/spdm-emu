@@ -422,7 +422,21 @@ libspdm_return_t do_certificate_provising_via_spdm(uint32_t* session_id)
                 NULL, NULL);
         }
     }
-    if ((m_use_asym_algo != 0) || (m_use_pqc_asym_algo != 0)) {
+    if (m_use_hybrid_asym_algo != 0) {
+        /* A slot of a hybrid algorithm is set with the two certificate chains, or one composite
+         * certificate chain. */
+        if ((data32 & SPDM_GET_CAPABILITIES_RESPONSE_FLAGS_ALIAS_CERT_CAP) == 0) {
+            res = libspdm_read_hybrid_responder_public_certificate_chain_per_slot(
+                0, m_use_hash_algo, m_use_hybrid_asym_algo,
+                &cert_chain_to_set, &cert_chain_size_to_set);
+        } else {
+            res = libspdm_read_hybrid_responder_public_certificate_chain_alias_cert_till_dev_cert_ca(
+                m_use_hash_algo, m_use_hybrid_asym_algo,
+                &cert_chain_to_set, &cert_chain_size_to_set);
+        }
+    }
+    if ((m_use_asym_algo != 0) || (m_use_pqc_asym_algo != 0) ||
+        (m_use_hybrid_asym_algo != 0)) {
         if (!res) {
             EMU_ERR("set certificate :read_responder_public_certificate_chain fail!\n");
             free(cert_chain_to_set);
@@ -478,6 +492,11 @@ libspdm_return_t do_certificate_provising_via_spdm(uint32_t* session_id)
                     res = libspdm_read_pqc_responder_public_certificate_chain_per_slot(
                         slot_id, m_use_hash_algo, m_use_pqc_asym_algo,
                         &cert_chain_to_set, &cert_chain_size_to_set, NULL, NULL);
+                }
+                if (m_use_hybrid_asym_algo != 0) {
+                    res = libspdm_read_hybrid_responder_public_certificate_chain_per_slot(
+                        slot_id, m_use_hash_algo, m_use_hybrid_asym_algo,
+                        &cert_chain_to_set, &cert_chain_size_to_set);
                 }
                 if (!res) {
                     EMU_ERR("set certificate :read_responder_public_certificate_chain_per_slot "

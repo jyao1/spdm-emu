@@ -22,6 +22,24 @@
 #include "command.h"
 #include "nv_storage.h"
 
+/**
+ * Provision the root certificate of each certificate chain of a slot as a trusted root.
+ * libspdm decides how many certificate chains a slot of the hybrid algorithm has.
+ *
+ * @param  spdm_context            A pointer to the SPDM context.
+ * @param  base_hash_algo          SPDM base_hash_algo
+ * @param  hybrid_asym_algo        SPDM hybrid_asym_algo
+ * @param  cert_chain_buffer       The certificate chain(s) of a slot, with the spdm_cert_chain_t
+ *                                 header of each chain.
+ * @param  cert_chain_buffer_size  Size in bytes of the buffer.
+ *
+ * @retval true   At least one root certificate was provisioned.
+ **/
+bool spdm_emu_set_peer_root_certs_of_slot(void *spdm_context, uint32_t base_hash_algo,
+                                          uint32_t hybrid_asym_algo,
+                                          const void *cert_chain_buffer,
+                                          size_t cert_chain_buffer_size);
+
 extern uint32_t m_use_transport_layer;
 extern uint32_t m_use_tcp_role_inquiry;
 extern char m_ip_address_string[16];
@@ -96,6 +114,9 @@ extern uint32_t m_use_asym_algo;
 extern uint16_t m_use_req_asym_algo;
 extern uint32_t m_use_pqc_asym_algo;
 extern uint32_t m_use_req_pqc_asym_algo;
+extern uint32_t m_use_hybrid_asym_algo;
+extern uint32_t m_use_req_hybrid_asym_alg;
+extern uint32_t m_use_hybrid_kem_alg;
 
 extern uint8_t m_support_measurement_spec;
 extern uint8_t m_support_mel_spec;
@@ -109,8 +130,12 @@ extern uint16_t m_support_key_schedule_algo;
 extern uint8_t m_support_other_params_support;
 extern uint32_t m_support_pqc_asym_algo;
 extern uint32_t m_support_req_pqc_asym_algo;
+extern uint32_t m_support_hybrid_asym_algo;
+extern uint32_t m_support_req_hybrid_asym_alg;
+extern uint32_t m_support_hybrid_kem_alg;
 extern uint32_t m_support_kem_algo;
 extern bool m_support_pqc_first;
+extern uint8_t m_support_algo_priority;
 
 extern uint8_t m_session_policy;
 extern uint8_t m_end_session_attributes;
